@@ -647,7 +647,10 @@ def create_inquirer_layout(
         HSplit(
             [
                 ps.layout.container,
-                ConditionalContainer(Window(ic), filter=~IsDone()),
+                ConditionalContainer(
+                    Window(ic, wrap_lines=kwargs.get("wrap_lines", False)),
+                    filter=~IsDone(),
+                ),
                 ConditionalContainer(
                     Window(
                         height=LayoutDimension.exact(2),

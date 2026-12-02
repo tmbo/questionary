@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
 import pytest
+from prompt_toolkit.output import DummyOutput
 
 from questionary import Choice
 from questionary import Separator
+from questionary import checkbox
 from tests.utils import KeyInputs
+from tests.utils import execute_with_input_pipe
 from tests.utils import feed_cli_with_input
 
 
@@ -23,6 +26,46 @@ def test_select_first_choice():
 
     result, cli = feed_cli_with_input("checkbox", message, text, **kwargs)
     assert result == ["foo"]
+
+
+@pytest.mark.parametrize(
+    ("wrap_options", "tail_visible"),
+    [({}, True), ({"wrap_lines": False}, False)],
+)
+def test_long_checkbox_choice_wraps_in_a_narrow_terminal(wrap_options, tail_visible):
+    long_choice = "This checkbox choice wraps across the terminal (end)"
+    rendered_lines = []
+
+    class NarrowOutput(DummyOutput):
+        def get_size(self):
+            return super().get_size()._replace(rows=12, columns=24)
+
+    def capture_lines(application):
+        screen = application.renderer.last_rendered_screen
+        if screen is not None and not application.is_done:
+            rendered_lines.extend(
+                "".join(cell.char for _, cell in sorted(row.items()))
+                for row in screen.data_buffer.values()
+            )
+
+    def run(input_pipe):
+        question = checkbox(
+            "Pick",
+            choices=[long_choice, "Another choice"],
+            instruction=" ",
+            input=input_pipe,
+            output=NarrowOutput(),
+            **wrap_options,
+        )
+        question.application.after_render += capture_lines
+        input_pipe.send_text(
+            KeyInputs.SPACE + KeyInputs.DOWN + KeyInputs.SPACE + KeyInputs.ENTER
+        )
+        return question.unsafe_ask()
+
+    assert execute_with_input_pipe(run) == [long_choice, "Another choice"]
+    assert any("This checkbox" in line for line in rendered_lines)
+    assert any("(end)" in line for line in rendered_lines) is tail_visible
 
 
 def test_select_with_instruction():
