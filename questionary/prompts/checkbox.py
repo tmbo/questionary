@@ -48,7 +48,8 @@ def checkbox(
     """Ask the user to select from a list of items.
 
     This is a multiselect, the user can choose one, none or many of the
-    items.
+    items. Long choices wrap to the width of the terminal by default.
+    Pass ``wrap_lines=False`` to clip long lines at the right edge.
 
     Example:
         >>> import questionary
@@ -234,6 +235,7 @@ def checkbox(
 
         return valid
 
+    kwargs.setdefault("wrap_lines", True)
     layout = common.create_inquirer_layout(ic, get_prompt_tokens, **kwargs)
 
     bindings = KeyBindings()
