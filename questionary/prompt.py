@@ -41,16 +41,15 @@ def parse_question_config(
     Returns:
         A question to be asked and a callable to handle the answer
     """
-    question_config = dict(question_config)
-    # import the question
-    if "type" not in question_config:
-        raise PromptParameterException("type")
-    # every type except 'print' needs a name
-    if "name" not in question_config and question_config["type"] != "print":
-        raise PromptParameterException("name")
-
     _kwargs = kwargs.copy()
     _kwargs.update(question_config)
+
+    # import the question
+    if "type" not in _kwargs:
+        raise PromptParameterException("type")
+    # every type except 'print' needs a name
+    if "name" not in _kwargs and _kwargs["type"] != "print":
+        raise PromptParameterException("name")
 
     _type = _kwargs.pop("type")
     _filter = _kwargs.pop("filter", None)
@@ -62,9 +61,9 @@ def parse_question_config(
 
     if when:
         # at least a little sanity check!
-        if callable(question_config["when"]):
+        if callable(when):
             try:
-                if not question_config["when"](answers):
+                if not when(answers):
                     return None
             except Exception as exception:
                 raise ValueError(
@@ -89,19 +88,18 @@ def parse_question_config(
             answers[name] = None
         return None
 
-    choices = question_config.get("choices")
-    if choices is not None and callable(choices):
-        calculated_choices = choices(answers)
-        question_config["choices"] = calculated_choices
-        _kwargs["choices"] = calculated_choices
+    choices = _kwargs.get("choices")
+    if callable(choices):
+        _kwargs["choices"] = choices(answers)
 
     if _filter:
         # at least a little sanity check!
         if not callable(_filter):
             raise ValueError("'filter' needs to be function that accepts an argument")
 
-    if callable(question_config.get("default")):
-        _kwargs["default"] = question_config["default"](answers)
+    default = _kwargs.get("default")
+    if callable(default):
+        _kwargs["default"] = default(answers)
 
     create_question_func = prompt_by_name(_type)
 

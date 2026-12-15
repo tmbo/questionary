@@ -1,7 +1,12 @@
+import asyncio
+
 import pytest
+from prompt_toolkit.output import DummyOutput
 
 from questionary.prompt import PromptParameterException
 from questionary.prompt import prompt
+from questionary.prompt import prompt_async
+from tests.utils import KeyInputs
 from tests.utils import patched_prompt
 
 
@@ -34,6 +39,54 @@ def test_missing_name():
                 }
             ]
         )
+
+
+@pytest.mark.parametrize(
+    "question,shared,answer_name",
+    [
+        ({"name": "local"}, {"name": "shared", "type": "confirm"}, "local"),
+        ({"type": "confirm"}, {"name": "shared", "type": "text"}, "shared"),
+    ],
+)
+def test_shared_type_and_name_defaults(question, shared, answer_name):
+    question = {"message": "Continue?", **question}
+    result = patched_prompt([question], "y" + KeyInputs.ENTER, **shared)
+    assert result == {answer_name: True}
+
+
+def test_shared_print_type_does_not_require_name():
+    assert patched_prompt({"message": "Hello"}, "", type="print") == {}
+
+
+def test_shared_when_skips_question_before_evaluating_choices():
+    def unexpected_choices(answers):
+        pytest.fail("choices should not be evaluated for a skipped question")
+
+    question = {"type": "select", "name": "colour", "message": "Pick a colour"}
+    result = patched_prompt(
+        question, "", when=lambda answers: False, choices=unexpected_choices
+    )
+    assert result == {}
+
+
+def test_shared_callable_choices_and_default():
+    question = {"type": "select", "name": "colour", "message": "Pick a colour"}
+    result = patched_prompt(
+        question,
+        KeyInputs.ENTER,
+        answers={"previous": "blue"},
+        choices=lambda answers: ["red", answers["previous"]],
+        default=lambda answers: answers["previous"],
+    )
+    assert result == {"previous": "blue", "colour": "blue"}
+
+
+def test_async_prompt_uses_shared_type_and_name():
+    question = {"message": "Hello"}
+    result = asyncio.run(
+        prompt_async(question, type="print", name="hello", output=DummyOutput())
+    )
+    assert result == {"hello": None}
 
 
 def test_invalid_question_type():
