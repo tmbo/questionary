@@ -1,6 +1,15 @@
 # -*- coding: utf-8 -*-
 
+from json import dumps
+
 import pytest
+from prompt_toolkit.completion import CompleteEvent
+from prompt_toolkit.document import Document
+from prompt_toolkit.formatted_text.utils import fragment_list_to_text
+from prompt_toolkit.input import create_pipe_input
+from prompt_toolkit.output import DummyOutput
+
+import questionary
 
 from tests.utils import KeyInputs
 from tests.utils import feed_cli_with_input
@@ -98,3 +107,23 @@ def test_match_middle_autocomplete():
         "autocomplete", message, texts, **kwargs, match_middle=True
     )
     assert result == "python2"
+
+
+def test_autocomplete_does_not_mutate_meta_information():
+    metadata = {"pear": "Fruit"}
+
+    with create_pipe_input() as pipe:
+        for _ in range(2):
+            prompt = questionary.autocomplete(
+                "Choose a fruit",
+                choices=["pear"],
+                meta_information=metadata,
+                input=pipe,
+                output=DummyOutput(),
+            )
+            completer = prompt.application.current_buffer.completer
+            (choice,) = completer.get_completions(Document("pe"), CompleteEvent())
+            assert fragment_list_to_text(choice.display_meta) == "Fruit"
+
+    assert metadata == {"pear": "Fruit"}
+    assert dumps(metadata) == '{"pear": "Fruit"}'
