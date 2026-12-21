@@ -181,11 +181,13 @@ def autocomplete(
         return [("class:qmark", qmark), ("class:question", " {} ".format(message))]
 
     def get_meta_style(meta: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-        if meta:
-            for key in meta:
-                meta[key] = HTML("<text>{}</text>").format(meta[key])
+        if not meta:
+            return meta
 
-        return meta
+        return {
+            key: HTML("<text>{}</text>").format(value)
+            for key, value in meta.items()
+        }
 
     validator = build_validator(validate)
 

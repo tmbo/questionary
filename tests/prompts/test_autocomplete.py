@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+import json
+
 import pytest
 
 from tests.utils import KeyInputs
@@ -98,3 +100,23 @@ def test_match_middle_autocomplete():
         "autocomplete", message, texts, **kwargs, match_middle=True
     )
     assert result == "python2"
+
+
+def test_autocomplete_does_not_mutate_meta_information():
+        metadata = {"pear": "Fruit"}
+        labels = []
+
+    for _ in range(2):
+        result, cli = feed_cli_with_input(
+            "autocomplete",
+            "Pick a fruit",
+            "pear" + KeyInputs.ENTER,
+            choices=["pear"],
+            meta_information=metadata,
+        )
+        assert result == "pear"
+        labels.append(metadata["pear"])
+
+    assert labels == ["Fruit", "Fruit"]
+    assert metadata == {"pear": "Fruit"}
+    assert json.dumps(metadata) == '{"pear": "Fruit"}'
