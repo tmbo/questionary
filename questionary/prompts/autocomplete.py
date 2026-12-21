@@ -182,8 +182,10 @@ def autocomplete(
 
     def get_meta_style(meta: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         if meta:
-            for key in meta:
-                meta[key] = HTML("<text>{}</text>").format(meta[key])
+            return {
+                key: HTML("<text>{}</text>").format(value)
+                for key, value in meta.items()
+            }
 
         return meta
 
