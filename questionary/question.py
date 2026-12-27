@@ -1,4 +1,5 @@
 import sys
+from contextlib import nullcontext
 from typing import Any
 
 import prompt_toolkit.patch_stdout
@@ -122,13 +123,13 @@ class Question:
         if not utils.ACTIVATED_ASYNC_MODE:
             await utils.activate_prompt_toolkit_async_mode()
 
-        if patch_stdout:
-            with prompt_toolkit.patch_stdout.patch_stdout():
-                r = self.application.run_async()
-        else:
+        with (
+            prompt_toolkit.patch_stdout.patch_stdout()
+            if patch_stdout
+            else nullcontext()
+        ):
             r = self.application.run_async()
-
-        if utils.is_prompt_toolkit_3():
-            return await r
-        else:
-            return await r.to_asyncio_future()  # type: ignore[attr-defined]
+            if utils.is_prompt_toolkit_3():
+                return await r
+            else:
+                return await r.to_asyncio_future()  # type: ignore[attr-defined]
