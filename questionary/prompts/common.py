@@ -275,10 +275,25 @@ class InquirerControl(FormattedTextControl):
 
         if isinstance(default, Choice):
             default = default.value
+        elif isinstance(default, dict):
+            default = (
+                default["value"]
+                if default.get("value") is not None
+                else default.get("name")
+            )
 
-        choices_values = [
-            choice.value for choice in choices if isinstance(choice, Choice)
-        ]
+        def choice_value(choice: Union[str, Choice, Dict[str, Any]]) -> Any:
+            if isinstance(choice, Choice):
+                return choice.value
+            if isinstance(choice, dict):
+                return (
+                    choice["value"]
+                    if choice.get("value") is not None
+                    else choice.get("name")
+                )
+            return choice
+
+        choices_values = [choice_value(choice) for choice in choices]
 
         if (
             default is not None
@@ -295,13 +310,11 @@ class InquirerControl(FormattedTextControl):
             pointed_at = None
         elif initial_choice in choices:
             pointed_at = choices.index(initial_choice)
-        elif initial_choice in choices_values:
-            for k, choice in enumerate(choices):
-                if isinstance(choice, Choice):
-                    if choice.value == initial_choice:
-                        pointed_at = k
-                        break
-
+        elif choice_value(initial_choice) in choices_values:
+            # A Choice/dict that is not the identical object in ``choices``
+            # (e.g. a fresh Choice passed as ``default`` to ``select``) is
+            # matched by its value, like a plain value would be.
+            pointed_at = choices_values.index(choice_value(initial_choice))
         else:
             raise ValueError(
                 f"Invalid `initial_choice` value passed. The value "
