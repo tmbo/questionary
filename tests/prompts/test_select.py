@@ -257,6 +257,41 @@ def test_select_initial_choice_string():
     assert result == "bazz"
 
 
+def test_select_default_fresh_choice_with_value():
+    # A Choice passed as default need not be the identical object that is
+    # in choices; it is matched by value.
+    message = "Foo message"
+    kwargs = {
+        "choices": [Choice("foo", value=1), Choice("bazz", value=2)],
+        "default": Choice("bazz", value=2),
+    }
+    text = KeyInputs.ENTER + "\r"
+
+    result, cli = feed_cli_with_input("select", message, text, **kwargs)
+    assert result == 2
+
+
+def test_select_default_fresh_choice_matching_string_choice():
+    message = "Foo message"
+    kwargs = {"choices": ["foo", "bazz"], "default": Choice("bazz")}
+    text = KeyInputs.ENTER + "\r"
+
+    result, cli = feed_cli_with_input("select", message, text, **kwargs)
+    assert result == "bazz"
+
+
+def test_select_default_dict_choice():
+    message = "Foo message"
+    kwargs = {
+        "choices": [{"name": "foo", "value": 1}, {"name": "bazz", "value": 2}],
+        "default": {"name": "bazz", "value": 2},
+    }
+    text = KeyInputs.ENTER + "\r"
+
+    result, cli = feed_cli_with_input("select", message, text, **kwargs)
+    assert result == 2
+
+
 def test_select_initial_choice_duplicate():
     message = "Foo message"
     choice = Choice("foo")
