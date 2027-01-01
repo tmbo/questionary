@@ -11,6 +11,7 @@ from prompt_toolkit.validation import ValidationError
 from prompt_toolkit.validation import Validator
 
 from questionary import Choice
+from questionary import Separator
 from questionary.prompts import common
 from questionary.prompts.common import InquirerControl
 from questionary.prompts.common import build_validator
@@ -135,6 +136,58 @@ def test_prompt_highlight_coexist():
     ]
     assert ic.pointed_at == 2
     assert ic._get_choice_tokens() == expected_tokens
+
+
+def test_selection_preserves_choice_order_and_duplicate_values():
+    first = Choice("first", value="a")
+    disabled = Choice("disabled", value="b", disabled=True, checked=True)
+    last = Choice("last", value="a", checked=True)
+    ic = InquirerControl([first, Separator("a"), disabled, last, "other"])
+
+    assert ic._selected_strings(ic.choices) == {"a", "b"}
+    assert ic.get_selected_values() == [first, disabled, last]
+    assert ("class:selected", "first") in ic._get_choice_tokens()
+    assert ic.selected_options == ["b", "a"]
+
+    ic.selected_options[1] = "other"
+    assert ic.get_selected_values() == [disabled, ic.choices[-1]]
+    assert ("class:highlighted", "first") in ic._get_choice_tokens()
+
+
+@pytest.mark.parametrize("checked", [False, True])
+def test_selection_respects_custom_string_equality(checked):
+    class CaseInsensitive(str):
+        def __eq__(self, other):
+            return self.lower() == str(other).lower()
+
+        def __hash__(self):
+            raise AssertionError("Custom values must not be hashed")
+
+    ic = InquirerControl(
+        [
+            Choice("first", value="a", checked=not checked),
+            Choice("second", value=CaseInsensitive("A"), checked=checked),
+            Choice("third", checked=True),
+        ]
+    )
+
+    assert ic.get_selected_values() == ic.choices
+    tokens = ic._get_choice_tokens()
+    assert ("class:selected", "first") in tokens
+    assert ("class:selected", "second") in tokens
+
+
+def test_selection_with_unhashable_values():
+    ic = InquirerControl(
+        [
+            Choice("first", value=[1], checked=True),
+            Choice("second", value=[1]),
+            Choice("third", value={"key": 2}, checked=True),
+        ]
+    )
+
+    assert ic.get_selected_values() == ic.choices
+    assert ("class:selected", "second") in ic._get_choice_tokens()
 
 
 def test_prompt_highlight_selected_with_custom_styles():

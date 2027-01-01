@@ -409,12 +409,32 @@ class InquirerControl(FormattedTextControl):
     def choice_count(self) -> int:
         return len(self.filtered_choices)
 
+    def _selected_strings(self, choices: Sequence[Choice]) -> Optional[set[str]]:
+        selected = self.selected_options
+        # Only hash plain strings on both sides of the lookup. Other values
+        # can define custom equality, and Choice subclasses can compute values
+        # on access. Rebuild the set each pass because the selection is mutable.
+        if (
+            type(selected) is list
+            and len(selected) > 1
+            and len(choices) > 1
+            and all(type(value) is str for value in selected)
+            and all(
+                (type(c) is Choice or type(c) is Separator) and type(c.value) is str
+                for c in choices
+            )
+        ):
+            return set(selected)
+        return None
+
     def _get_choice_tokens(self):
         tokens = []
+        choices = self.filtered_choices
+        selected_strings = self._selected_strings(choices)
 
         def append(index: int, choice: Choice):
             # use value to check if option has been selected
-            selected = choice.value in self.selected_options
+            selected = choice.value in (selected_strings or self.selected_options)
 
             if index == self.pointed_at:
                 if self.pointer is not None:
@@ -496,7 +516,7 @@ class InquirerControl(FormattedTextControl):
             tokens.append(("", "\n"))
 
         # prepare the select choices
-        for i, c in enumerate(self.filtered_choices):
+        for i, c in enumerate(choices):
             append(i, c)
 
         current = self.get_pointed_at()
@@ -542,10 +562,12 @@ class InquirerControl(FormattedTextControl):
 
     def get_selected_values(self) -> List[Choice]:
         # get values not labels
+        selected_strings = self._selected_strings(self.choices)
         return [
             c
             for c in self.choices
-            if (not isinstance(c, Separator) and c.value in self.selected_options)
+            if not isinstance(c, Separator)
+            and c.value in (selected_strings or self.selected_options)
         ]
 
     def add_search_character(self, char: Keys) -> None:
